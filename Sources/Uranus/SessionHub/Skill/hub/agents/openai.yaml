@@ -1,0 +1,4 @@
+interface:
+  display_name: "Session Hub"
+  short_description: "Coordinate Codex chats and track task progress"
+  default_prompt: "Use $hub to make this chat a Hub and show its existing tasks."

@@ -26,10 +26,14 @@ swiftc \
   -sdk "$SDK_PATH" \
   -module-cache-path "$MOD_CACHE" \
   -Xcc -fmodules-cache-path="$MOD_CACHE" \
-  -framework AppKit \
+  -framework AppKit -framework WebKit \
   -framework SwiftUI \
   -framework ServiceManagement \
   -framework QuartzCore \
+  "$PROJECT_DIR/Sources/Uranus/HubDockLayout.swift" \
+  "$PROJECT_DIR/Sources/Uranus/HubDockMetadata.swift" \
+  "$PROJECT_DIR/Sources/Uranus/SessionHubDock.swift" \
+  "$PROJECT_DIR/Sources/Uranus/SessionHubView.swift" \
   "$PROJECT_DIR/Sources/Uranus/Theme.swift" \
   "$PROJECT_DIR/Sources/Uranus/Models.swift" \
   "$PROJECT_DIR/Sources/Uranus/AgentIcons.swift" \
@@ -49,6 +53,7 @@ swift \
   "$PROJECT_DIR/scripts/make_icon.swift" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
 echo "==> Assembling Uranus.app..."
+cp -R "$PROJECT_DIR/Sources/Uranus/SessionHub" "$APP_BUNDLE/Contents/Resources/"
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/Uranus"
 chmod +x "$APP_BUNDLE/Contents/MacOS/Uranus"
 rm -f "$BIN_PATH"

@@ -1,0 +1,62 @@
+name: Uranus macOS
+on:
+  push:
+    paths:
+      - "Sources/**"
+      - "Tests/Hub/**"
+      - "Package.swift"
+      - "scripts/bundle.sh"
+      - ".github/workflows/session-hub.yml"
+  pull_request:
+    paths:
+      - "Sources/**"
+      - "Tests/Hub/**"
+      - "Package.swift"
+      - "scripts/bundle.sh"
+      - ".github/workflows/session-hub.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Run isolated Session Hub tests
+        run: node --test Tests/Hub/*.test.mjs
+      - name: Build macOS app and check Swift package
+        run: |
+          zsh scripts/bundle.sh
+          swift build
+      - name: Test native docking with synthetic local state
+        run: |
+          swiftc -parse-as-library -swift-version 5 Sources/Uranus/{HubDockLayout,HubDockMetadata,SessionHubDock,SessionHubView,Theme}.swift Tests/Hub/DockSmoke.swift -o "$RUNNER_TEMP/DockSmoke"
+          "$RUNNER_TEMP/DockSmoke"
+      - name: Exercise the embedded WebKit tree
+        run: |
+          swiftc -parse-as-library -swift-version 5 Tests/Hub/WebKitSmoke.swift -o "$RUNNER_TEMP/WebKitSmoke"
+          "$RUNNER_TEMP/WebKitSmoke" build/Uranus.app/Contents/Resources/SessionHub/tree.html
+      - name: Verify and package Uranus for Apple Silicon
+        run: |
+          set -euo pipefail
+          app="build/Uranus.app"
+          plist="$app/Contents/Info.plist"
+          for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do
+            test "$(plutil -extract "$key" raw "$plist")" = Uranus
+          done
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.uranus.launcher
+          for resource in tree.html codex-tree.js session-hub.js package.json bridge.mjs summary.mjs notifications.mjs skill-manager.mjs Skill/hub/SKILL.md Skill/hub/agents/openai.yaml Skill/hub/scripts/hub.mjs; do
+            test -s "$app/Contents/Resources/SessionHub/$resource"
+          done
+          lipo "$app/Contents/MacOS/Uranus" -verify_arch arm64
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" Uranus-macOS-arm64.zip
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: Uranus-macOS-arm64
+          path: Uranus-macOS-arm64.zip
+          retention-days: 14
+          if-no-files-found: error

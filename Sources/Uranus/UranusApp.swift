@@ -40,6 +40,11 @@ final class UranusAppDelegate: NSObject, NSApplicationDelegate {
         let statusBarController = StatusBarController(controller: controller)
         self.controller = controller
         self.statusBarController = statusBarController
+        SessionHubDock.shared.restore()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        SessionHubDock.shared.stop()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

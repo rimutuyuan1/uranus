@@ -3,6 +3,7 @@ import AppKit
 
 enum PanelRoute: Equatable {
     case home
+    case sessionHub
     case settings
     case logs(agentId: String?)
 }

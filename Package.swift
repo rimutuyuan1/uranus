@@ -13,8 +13,10 @@ let package = Package(
         .executableTarget(
             name: "Uranus",
             path: "Sources/Uranus",
+            resources: [.copy("SessionHub")],
             linkerSettings: [
                 .linkedFramework("AppKit"),
+                .linkedFramework("WebKit"),
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("Network")

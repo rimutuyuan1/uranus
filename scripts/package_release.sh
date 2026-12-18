@@ -19,6 +19,10 @@ cd "$PROJECT_DIR"
 SDK_PATH="$(xcrun --show-sdk-path)"
 
 SOURCES=(
+  "$PROJECT_DIR/Sources/Uranus/HubDockLayout.swift"
+  "$PROJECT_DIR/Sources/Uranus/HubDockMetadata.swift"
+  "$PROJECT_DIR/Sources/Uranus/SessionHubDock.swift"
+  "$PROJECT_DIR/Sources/Uranus/SessionHubView.swift"
   "$PROJECT_DIR/Sources/Uranus/Theme.swift"
   "$PROJECT_DIR/Sources/Uranus/Models.swift"
   "$PROJECT_DIR/Sources/Uranus/AgentIcons.swift"
@@ -35,7 +39,7 @@ swiftc -O -parse-as-library -swift-version 5 \
   -sdk "$SDK_PATH" \
   -module-cache-path "$MOD_CACHE" \
   -Xcc -fmodules-cache-path="$MOD_CACHE" \
-  -framework AppKit -framework SwiftUI -framework ServiceManagement -framework QuartzCore \
+  -framework AppKit -framework WebKit -framework SwiftUI -framework ServiceManagement -framework QuartzCore \
   "${SOURCES[@]}" \
   -o "$BUILD_DIR/Uranus-arm64"
 
@@ -45,7 +49,7 @@ if swiftc -O -parse-as-library -swift-version 5 \
   -sdk "$SDK_PATH" \
   -module-cache-path "$MOD_CACHE" \
   -Xcc -fmodules-cache-path="$MOD_CACHE" \
-  -framework AppKit -framework SwiftUI -framework ServiceManagement -framework QuartzCore \
+  -framework AppKit -framework WebKit -framework SwiftUI -framework ServiceManagement -framework QuartzCore \
   "${SOURCES[@]}" \
   -o "$BUILD_DIR/Uranus-x86_64"; then
   echo "==> Creating Universal Binary (arm64 + x86_64)..."
@@ -63,6 +67,7 @@ swift -sdk "$SDK_PATH" -module-cache-path "$MOD_CACHE" \
   "$PROJECT_DIR/scripts/make_icon.swift" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
 echo "==> Assembling Uranus.app..."
+cp -R "$PROJECT_DIR/Sources/Uranus/SessionHub" "$APP_BUNDLE/Contents/Resources/"
 mv "$BUILD_DIR/Uranus-bin" "$APP_BUNDLE/Contents/MacOS/Uranus"
 chmod +x "$APP_BUNDLE/Contents/MacOS/Uranus"
 

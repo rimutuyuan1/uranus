@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import SwiftUI
 import Combine
 import QuartzCore
@@ -425,6 +426,32 @@ final class StatusBarController: NSObject, NSWindowDelegate {
 
         menu.addItem(.separator())
 
+        let hub = NSMenuItem(title: "Session Hub · 会话树", action: #selector(menuOpenHub), keyEquivalent: "")
+        hub.target = self
+        menu.addItem(hub)
+        let dock = SessionHubDock.shared
+        let dockItem = NSMenuItem(title: dock.enabled ? "停用 Codex 吸附侧栏" : "启用 Codex 吸附侧栏",
+                                  action: #selector(menuToggleDock), keyEquivalent: "")
+        dockItem.target = self
+        menu.addItem(dockItem)
+        if dock.enabled {
+            let show = NSMenuItem(title: dock.collapsed ? "显示会话树" : "显示原列表", action: #selector(menuSwitchTree), keyEquivalent: "")
+            show.target = self
+            menu.addItem(show)
+            let pin = NSMenuItem(title: "跨应用置顶侧栏", action: #selector(menuPinDock), keyEquivalent: "")
+            pin.target = self
+            pin.state = dock.pinned ? .on : .off
+            menu.addItem(pin)
+            let reset = NSMenuItem(title: "恢复侧栏默认位置", action: #selector(menuResetDock), keyEquivalent: "")
+            reset.target = self
+            menu.addItem(reset)
+            if !AXIsProcessTrusted() {
+                let access = NSMenuItem(title: "启用侧栏辅助功能…", action: #selector(menuDockAccess), keyEquivalent: "")
+                access.target = self
+                menu.addItem(access)
+            }
+        }
+
         let chromeRunning = controller.isClaudeChromeRunning
         let chromeItem = NSMenuItem(
             title: chromeRunning ? "● 美区登录 Chrome（聚焦）" : "○ 美区登录 Chrome（Claude）",
@@ -501,6 +528,16 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     @objc private func menuToggleLoginItem() {
         controller.toggleLoginItem()
     }
+
+    @objc private func menuOpenHub() {
+        openPanel(initialRoute: .sessionHub)
+    }
+
+    @objc private func menuToggleDock() { SessionHubDock.shared.toggle() }
+    @objc private func menuSwitchTree() { SessionHubDock.shared.switchTree() }
+    @objc private func menuPinDock() { SessionHubDock.shared.togglePin() }
+    @objc private func menuResetDock() { SessionHubDock.shared.resetLayout() }
+    @objc private func menuDockAccess() { SessionHubDock.shared.requestAccess() }
 
     @objc private func menuOpenSettings() {
         openPanel(initialRoute: .settings)

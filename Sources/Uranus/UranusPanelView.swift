@@ -60,6 +60,11 @@ struct UranusPanelView: View {
                 case .home:
                     homeContent
                         .transition(.opacity.combined(with: .offset(x: -10)))
+                case .sessionHub:
+                    if isPresented {
+                        SessionHubView(back: { route = .home },
+                                       dismiss: { controller.onShouldDismissPanel?() })
+                    }
                 case .settings:
                     UranusSettingsView(controller: controller) {
                         withAnimation(UranusTheme.routeAnimation) {
@@ -192,6 +197,10 @@ struct UranusPanelView: View {
                             onCheckUpdate: { controller.checkForUpdates(agent: agent) },
                             onRelaunch: { controller.relaunch(agent: agent) },
                             onQuit: { controller.quit(agent: agent) },
+                            onSessionHub: agent.bundleIdentifiers.contains("com.openai.codex") ? {
+                                Haptics.align()
+                                route = .sessionHub
+                            } : nil,
                             onCompanionClick: isClaudeCard ? { controller.triggerClaudeChrome() } : nil
                         )
                         .opacity(cardsRevealed ? 1 : 0)
@@ -729,6 +738,7 @@ private struct AgentCardView: View {
     let onCheckUpdate: () -> Void
     let onRelaunch: () -> Void
     let onQuit: () -> Void
+    var onSessionHub: (() -> Void)? = nil
     var onCompanionClick: (() -> Void)? = nil
 
     @State private var isHovered: Bool = false
@@ -798,6 +808,7 @@ private struct AgentCardView: View {
                 Spacer(minLength: 6)
 
                 rightAccessory
+                    .padding(.trailing, onSessionHub == nil ? 0 : 44)
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 10)
@@ -861,6 +872,20 @@ private struct AgentCardView: View {
         }
         .onTapGesture {
             onPrimaryClick()
+        }
+        .overlay(alignment: .trailing) {
+            if let onSessionHub {
+                Button(action: onSessionHub) {
+                    Text("Hub")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(UranusTheme.indigo)
+                        .frame(width: 38, height: 24)
+                        .background(UranusTheme.tileFillActive, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("打开 Codex 会话树")
+                .padding(.trailing, 10)
+            }
         }
         .animation(UranusTheme.hoverAnimation, value: state.isRunning)
         .animation(UranusTheme.hoverAnimation, value: state.phase)
