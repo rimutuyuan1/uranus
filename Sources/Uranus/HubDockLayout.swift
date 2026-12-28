@@ -44,6 +44,30 @@ struct HubDockLayout: Codable, Equatable {
     }
 }
 
+// Tolerate transient accessibility misses during pan/zoom or image changes.
+// Bound the wait so a lost accessibility connection cannot strand the dock.
+struct HubPreviewState {
+    private(set) var visible = false
+    private var misses = 0
+    private var sawSidebar = false
+
+    enum Sidebar { case controls, covered, unknown }
+
+    // Never infer a preview merely because accessibility is unavailable.
+    // A previously visible pair of controls must actually yield to a backdrop.
+    mutating func observe(_ present: Bool?, sidebar: Sidebar = .unknown) {
+        if sidebar == .controls { sawSidebar = true }
+        let obscured = sawSidebar && sidebar == .covered
+        if present == true || obscured {
+            visible = true
+            misses = 0
+        } else if visible {
+            misses += 1
+            if misses >= (present == nil ? 5 : 2) { visible = false }
+        }
+    }
+}
+
 struct HubDockOverlays {
     enum Footer: Equatable {
         case account, usage, actions

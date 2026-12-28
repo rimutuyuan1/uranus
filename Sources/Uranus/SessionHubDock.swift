@@ -109,6 +109,13 @@ final class SessionHubDock: NSObject, ObservableObject {
     private var trusted = false
     private var metadataPending = false
     private var probePending = false
+    private var preview = HubPreviewState()
+    private var previewPending = false
+    private var accessibilityPID: pid_t?
+    private var enhancedAccess: HubAccessibility.EnhancedAccess?
+    private let tracePreview = ProcessInfo.processInfo.arguments.contains("--trace-hub-preview")
+    private var lastPreviewTrace = ""
+    private var nextPreview: TimeInterval = 0
     private var lastRelease: UInt32 = 0
     private var backgroundPinned = false
     private var wheel: CFMachPort?
@@ -390,6 +397,8 @@ final class SessionHubDock: NSObject, ObservableObject {
         enabled = false
         timer?.invalidate()
         timer = nil
+        enhancedAccess = nil
+        accessibilityPID = nil
         disposeWindows()
     }
 
@@ -412,7 +421,7 @@ final class SessionHubDock: NSObject, ObservableObject {
     }
 
     private func canClick() -> Bool {
-        guard let host, host == currentHost(), !overlays.editing else { return false }
+        guard let host, host == currentHost(), !overlays.editing, !preview.visible else { return false }
         let pid = workspace.frontmostApplication?.processIdentifier
         if pid == host.pid || (pid == ownPID && focusedID == host.number) { return true }
         NSRunningApplication(processIdentifier: host.pid)?.activate(options: [])
@@ -453,6 +462,54 @@ final class SessionHubDock: NSObject, ObservableObject {
                 if before != layout { saveLayout() }
             }
             if selection != reader.selected { selection = reader.selected; sendSelection() }
+        }
+    }
+
+    private func checkPreview(_ host: Host, now: TimeInterval, released: Bool) {
+        guard trusted else {
+            preview = HubPreviewState()
+            enhancedAccess = nil
+            accessibilityPID = nil
+            return
+        }
+        if released { nextPreview = 0 }
+        guard !previewPending, now >= nextPreview else { return }
+        previewPending = true
+        let debug = tracePreview
+        let configure = accessibilityPID != host.pid
+        if configure { enhancedAccess = nil }
+        let canRequest = enhancedAccess == nil
+        accessibilityPID = host.pid
+        nextPreview = now + (released || preview.visible ? 0.12 : 0.6)
+        Task { @MainActor in
+            let (result, request) = await Task.detached(priority: .utility) {
+                if configure { HubAccessibility.enableWebAccessibility(pid: host.pid) }
+                let probe = HubAccessibility.previewSignals(pid: host.pid, window: host.bounds, debug: debug)
+                let access = canRequest && probe.needsWebTree ? HubAccessibility.EnhancedAccess(pid: host.pid) : nil
+                return (probe, access)
+            }.value
+            previewPending = false
+            guard enabled, trusted, self.host?.pid == host.pid, accessibilityPID == host.pid else { return }
+            if let request { enhancedAccess = request }
+            guard self.host == host else { return }
+            let wasVisible = preview.visible
+            preview.observe(result.visible, sidebar: result.sidebar)
+            if debug {
+                let access = enhancedAccess?.status ?? "default"
+                let trace = "\(preview.visible) \(result.sidebar) \(result.reason) web=\(access)"
+                if lastPreviewTrace != trace {
+                    lastPreviewTrace = trace
+                    NSLog("HubPreview %@", trace)
+                }
+            }
+            if preview.visible != wasVisible {
+                nextSync = 0
+                nextPreview = 0
+                if preview.visible {
+                    overlays = HubDockOverlays()
+                    hide()
+                }
+            }
         }
     }
 
@@ -546,6 +603,8 @@ final class SessionHubDock: NSObject, ObservableObject {
             removeWheel()
             nextTrust = 0
             nextPrefs = 0
+            nextPreview = 0
+            preview = HubPreviewState()
             overlays = HubDockOverlays()
             focusedID = nil
             released = false
@@ -561,6 +620,9 @@ final class SessionHubDock: NSObject, ObservableObject {
         metadata(target, now: now)
         // Continue reading routes while both surfaces and wheel routing are suspended.
         if route.inSettings { hide(); return }
+        // Keep probing while hidden, including on Escape and keyboard-only opens.
+        checkPreview(target, now: now, released: released)
+        if preview.visible { hide(); return }
         let screenHeight = CGDisplayBounds(CGMainDisplayID()).height
         guard let frame = layout.frame(window: target.bounds, screenHeight: screenHeight, width: prefs.width)
             else { hide(); return }
